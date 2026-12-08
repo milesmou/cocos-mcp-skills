@@ -1,6 +1,7 @@
 # Local upstream snapshots and validation output
 /.work/
 /exports/
+/cocos-mcp/tool-cache.json
 
 # JavaScript dependencies and logs
 node_modules/

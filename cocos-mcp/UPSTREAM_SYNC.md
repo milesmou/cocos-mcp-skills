@@ -21,12 +21,14 @@
    - 移除 `contributions.messages` 中的面板专用消息（`open-panel`、`open-tool-exposure`、`open-settings`、`open-project-skills`、`open-contact`、`get-panel-state`、`list-tools`、`call-tool`、`preview-project-skill-update`、`restore-project-skill-backup`、`create-project-skill`、`reveal-project-skill`、`check-updates`、`auto-check-updates`、`install-update`、`install-globally`、`open-update-release`、`read-resource`）；
    - 从 `files` 和 `scripts.check` 中移除 `panel/` 相关项。
 3. **`funplay-cocos-mcp/browser.js`**：
-   - 移除 `load()` 中的启动自动更新检查（`autoCheckUpdates`）；
+   - 在 `load()` 启动完成后始终输出一行 Funplay 当前版本（不受 `enableConsoleLogging: false` 影响），并静默检查上游 Release，有新版本时用 `console.warn` 打印更新提示；
    - 移除 `methods` 中对应的面板与更新器导出。
 4. **`funplay-cocos-mcp/lib/config.js`**：
    - 将 `DEFAULTS.toolProfile` 改为 `'full'`；
    - 将 `DEFAULTS.enableConsoleLogging` 改为 `false`；
    - 将 `DEFAULTS.lastClientTargetId` 改为 `'codex'`。
+5. **`funplay-cocos-mcp/lib/update-checker.js`**：
+   - 当 GitHub API 请求失败（如匿名 403 限流）时，回退至 `releases/latest` 302 重定向解析最新版本号。
 
 ## 后续合并上游新版本步骤
 

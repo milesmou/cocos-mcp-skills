@@ -3,6 +3,7 @@
 const https = require('https');
 
 const LATEST_RELEASE_URL = 'https://api.github.com/repos/FunplayAI/funplay-cocos-mcp/releases/latest';
+const LATEST_RELEASE_PAGE_URL = 'https://github.com/FunplayAI/funplay-cocos-mcp/releases/latest';
 const EXTENSION_ZIP_PATTERN = /^Funplay\.CocosMcp\.v.+\.zip$/i;
 
 function normalizeVersion(value) {
@@ -98,12 +99,48 @@ function selectReleaseAssets(version, assets = []) {
   };
 }
 
+function fetchLatestTagViaRedirect(url = LATEST_RELEASE_PAGE_URL, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const request = https.get(
+      url,
+      {
+        headers: {
+          'User-Agent': 'funplay-cocos-mcp-update-checker',
+        },
+        timeout: timeoutMs,
+      },
+      (response) => {
+        response.resume();
+        const location = String(response.headers && response.headers.location || '').trim();
+        if (response.statusCode >= 300 && response.statusCode < 400 && location) {
+          const match = location.match(/\/releases\/tag\/([^/?#]+)/i);
+          if (match && match[1]) {
+            const tagName = decodeURIComponent(match[1]);
+            resolve({
+              tagName,
+              releaseUrl: location.startsWith('http') ? location : `https://github.com${location}`,
+            });
+            return;
+          }
+        }
+        reject(new Error(`Redirect check returned HTTP ${response.statusCode || 0}`));
+      }
+    );
+
+    request.on('timeout', () => {
+      request.destroy(new Error(`Redirect check timed out after ${timeoutMs}ms.`));
+    });
+    request.on('error', reject);
+  });
+}
+
 async function checkForUpdate(options = {}) {
   const currentVersion = normalizeVersion(options.currentVersion || '0.0.0');
   const checkedAt = new Date().toISOString();
+  const timeoutMs = options.timeoutMs || 5000;
 
   try {
-    const release = await fetchJson(options.url || LATEST_RELEASE_URL, options.timeoutMs || 5000);
+    const release = await fetchJson(options.url || LATEST_RELEASE_URL, timeoutMs);
     const latestVersion = normalizeVersion(release.tag_name || release.name || '');
     const comparison = latestVersion ? compareVersions(latestVersion, currentVersion) : 0;
     const releaseAssets = selectReleaseAssets(latestVersion, release.assets);
@@ -125,6 +162,32 @@ async function checkForUpdate(options = {}) {
       downloadAvailable: Boolean(releaseAssets.extensionAsset && releaseAssets.checksumAsset),
     };
   } catch (error) {
+    if (!options.url) {
+      try {
+        const redirect = await fetchLatestTagViaRedirect(LATEST_RELEASE_PAGE_URL, timeoutMs);
+        const latestVersion = normalizeVersion(redirect.tagName);
+        const comparison = latestVersion ? compareVersions(latestVersion, currentVersion) : 0;
+        return {
+          ok: true,
+          checkedAt,
+          currentVersion,
+          latestVersion,
+          updateAvailable: comparison > 0,
+          releaseUrl: redirect.releaseUrl,
+          publishedAt: '',
+          source: LATEST_RELEASE_PAGE_URL,
+          tagName: redirect.tagName,
+          releaseName: redirect.tagName,
+          assets: [],
+          extensionAsset: null,
+          checksumAsset: null,
+          manifestAsset: null,
+          downloadAvailable: false,
+        };
+      } catch {
+        // Fall through to return the original API error.
+      }
+    }
     return {
       ok: false,
       checkedAt,

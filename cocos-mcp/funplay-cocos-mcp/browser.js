@@ -93,7 +93,31 @@ class ExtensionService {
       this.log('info', 'Autostart is disabled. MCP server is idle.');
       result = this.getStatus();
     }
+
+    Promise.resolve(result)
+      .then((status) => this.announceStartupAndCheckUpdate(status))
+      .catch(() => {});
     return result;
+  }
+
+  async announceStartupAndCheckUpdate(status) {
+    const currentVersion = manifest.version || '0.0.0';
+    const urlText = status && status.running && status.url ? ` (${status.url})` : '';
+    console.log(`${LOG_PREFIX} v${currentVersion} loaded${urlText}`);
+
+    try {
+      const info = await checkForUpdate({
+        currentVersion,
+        timeoutMs: 5000,
+      });
+      this.lastUpdateInfo = info;
+      if (info && info.ok && info.updateAvailable) {
+        const releaseHint = info.releaseUrl ? ` (${info.releaseUrl})` : '';
+        console.warn(`${LOG_PREFIX} Update available: v${info.currentVersion} -> v${info.latestVersion}${releaseHint}`);
+      }
+    } catch {
+      // Ignore network/offline update check failures silently.
+    }
   }
 
   async unload() {
