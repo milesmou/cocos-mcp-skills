@@ -13,6 +13,25 @@ function normalizePathForCompare(value) {
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
+function toPosixSlashes(value) {
+  return String(value).replace(/\\/g, '/');
+}
+
+function isLegacyFunplayServerName(name) {
+  const clean = String(name || '').trim().replace(/^["']|["']$/g, '');
+  return (
+    clean === 'funplay_cocos'
+    || clean === 'funplay-cocos-mcp'
+    || /^cocos-[a-z0-9_-]+-[0-9a-f]{6}$/i.test(clean)
+  );
+}
+
+function isLegacyFunplayEntryObject(entry) {
+  if (!entry || typeof entry !== 'object') return false;
+  const url = String(entry.url || entry.serverUrl || '');
+  return /^https?:\/\/(?:127\.0\.0\.1|localhost):\d+\/mcp\/project\/[0-9a-f]{24}\/?$/i.test(url);
+}
+
 function discoverCreatorVersions({
   homeDir = os.homedir(),
   creatorVersions = [],
@@ -190,14 +209,213 @@ function installBuiltinSkills({
   return results;
 }
 
+function migrateCodexConfig({ codexConfigPath, nodeCommand, entryPath, dryRun = false }) {
+  if (!fs.existsSync(codexConfigPath)) {
+    return { client: 'codex', path: codexConfigPath, status: 'skipped-missing', removed: [] };
+  }
+
+  const original = fs.readFileSync(codexConfigPath, 'utf8');
+  const eol = original.includes('\r\n') ? '\r\n' : '\n';
+  const lines = original.split(/\r?\n/);
+
+  const removed = [];
+  const keptLines = [];
+  let skipSection = false;
+  let hadCocosMcp = false;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const headerMatch = line.match(/^\s*\[([^\]]+)\]\s*(?:#.*)?$/);
+    if (headerMatch) {
+      const header = headerMatch[1].trim();
+      const mcpMatch = header.match(/^mcp_servers\.([^.]+)(?:\..+)?$/);
+      if (mcpMatch) {
+        const serverName = mcpMatch[1].trim().replace(/^["']|["']$/g, '');
+        if (isLegacyFunplayServerName(serverName)) {
+          skipSection = true;
+          if (!removed.includes(serverName)) removed.push(serverName);
+          continue;
+        }
+        if (serverName === 'cocos-mcp') {
+          skipSection = true;
+          hadCocosMcp = true;
+          continue;
+        }
+      }
+      skipSection = false;
+    }
+
+    if (!skipSection) {
+      keptLines.push(line);
+    }
+  }
+
+  // Trim excessive trailing blank lines before appending clean cocos-mcp block
+  while (keptLines.length > 0 && keptLines[keptLines.length - 1].trim() === '') {
+    keptLines.pop();
+  }
+
+  const block = [
+    '[mcp_servers.cocos-mcp]',
+    `command = ${JSON.stringify(toPosixSlashes(nodeCommand))}`,
+    `args = [${JSON.stringify(toPosixSlashes(entryPath))}]`,
+  ];
+
+  const nextContent = `${keptLines.join(eol)}${keptLines.length ? `${eol}${eol}` : ''}${block.join(eol)}${eol}`;
+  const changed = nextContent !== original;
+
+  if (changed && !dryRun) {
+    fs.writeFileSync(codexConfigPath, nextContent, 'utf8');
+  }
+
+  return {
+    client: 'codex',
+    path: codexConfigPath,
+    status: !changed ? 'up-to-date' : (dryRun ? 'would-update' : (hadCocosMcp ? 'updated' : 'registered')),
+    removed,
+  };
+}
+
+function migrateJsonMcpMap(mapObj, { nodeCommand, entryPath }) {
+  const removed = [];
+  for (const key of Object.keys(mapObj)) {
+    if (key === 'cocos-mcp') continue;
+    if (isLegacyFunplayServerName(key) || isLegacyFunplayEntryObject(mapObj[key])) {
+      delete mapObj[key];
+      removed.push(key);
+    }
+  }
+
+  const desired = {
+    command: toPosixSlashes(nodeCommand),
+    args: [toPosixSlashes(entryPath)],
+  };
+  const prev = mapObj['cocos-mcp'];
+  const alreadyMatches = Boolean(
+    prev
+    && prev.command === desired.command
+    && Array.isArray(prev.args)
+    && prev.args.length === 1
+    && prev.args[0] === desired.args[0]
+    && !prev.url
+    && !prev.serverUrl
+  );
+  mapObj['cocos-mcp'] = desired;
+  return { removed, changed: removed.length > 0 || !alreadyMatches, hadExisting: Boolean(prev) };
+}
+
+function migrateAntigravityConfig({ configPath, nodeCommand, entryPath, dryRun = false }) {
+  if (!fs.existsSync(configPath)) {
+    return { client: 'antigravity', path: configPath, status: 'skipped-missing', removed: [] };
+  }
+
+  const rawText = fs.readFileSync(configPath, 'utf8');
+  const parsed = JSON.parse(rawText.replace(/^\uFEFF/, ''));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Invalid JSON object in ${configPath}`);
+  }
+  if (!parsed.mcpServers || typeof parsed.mcpServers !== 'object' || Array.isArray(parsed.mcpServers)) {
+    parsed.mcpServers = {};
+  }
+
+  const { removed, changed, hadExisting } = migrateJsonMcpMap(parsed.mcpServers, { nodeCommand, entryPath });
+  if (changed && !dryRun) {
+    fs.writeFileSync(configPath, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8');
+  }
+
+  return {
+    client: 'antigravity',
+    path: configPath,
+    status: !changed ? 'up-to-date' : (dryRun ? 'would-update' : (hadExisting ? 'updated' : 'registered')),
+    removed,
+  };
+}
+
+function migrateClaudeCodeConfig({ configPath, nodeCommand, entryPath, dryRun = false }) {
+  if (!fs.existsSync(configPath)) {
+    return { client: 'claude-code', path: configPath, status: 'skipped-missing', removed: [] };
+  }
+
+  const rawText = fs.readFileSync(configPath, 'utf8');
+  const parsed = JSON.parse(rawText.replace(/^\uFEFF/, ''));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Invalid JSON object in ${configPath}`);
+  }
+  if (!parsed.mcpServers || typeof parsed.mcpServers !== 'object' || Array.isArray(parsed.mcpServers)) {
+    parsed.mcpServers = {};
+  }
+
+  const top = migrateJsonMcpMap(parsed.mcpServers, { nodeCommand, entryPath });
+  const removed = [...top.removed];
+  let projectChanged = false;
+
+  if (parsed.projects && typeof parsed.projects === 'object' && !Array.isArray(parsed.projects)) {
+    for (const [projPath, projCfg] of Object.entries(parsed.projects)) {
+      const servers = projCfg?.mcpServers;
+      if (!servers || typeof servers !== 'object' || Array.isArray(servers)) continue;
+      for (const key of Object.keys(servers)) {
+        if (isLegacyFunplayServerName(key) || isLegacyFunplayEntryObject(servers[key])) {
+          delete servers[key];
+          removed.push(`${projPath}:${key}`);
+          projectChanged = true;
+        }
+      }
+    }
+  }
+
+  const changed = top.changed || projectChanged;
+  if (changed && !dryRun) {
+    fs.writeFileSync(configPath, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8');
+  }
+
+  return {
+    client: 'claude-code',
+    path: configPath,
+    status: !changed ? 'up-to-date' : (dryRun ? 'would-update' : (top.hadExisting ? 'updated' : 'registered')),
+    removed,
+  };
+}
+
+function configureClients({
+  homeDir = os.homedir(),
+  codexHome = process.env.CODEX_HOME || path.join(homeDir, '.codex'),
+  nodeCommand = process.execPath,
+  entryPath,
+  dryRun = false,
+}) {
+  return [
+    migrateCodexConfig({
+      codexConfigPath: path.join(codexHome, 'config.toml'),
+      nodeCommand,
+      entryPath,
+      dryRun,
+    }),
+    migrateAntigravityConfig({
+      configPath: path.join(homeDir, '.gemini', 'config', 'mcp_config.json'),
+      nodeCommand,
+      entryPath,
+      dryRun,
+    }),
+    migrateClaudeCodeConfig({
+      configPath: path.join(homeDir, '.claude.json'),
+      nodeCommand,
+      entryPath,
+      dryRun,
+    }),
+  ];
+}
+
 function installCocosMcp({
   repository = path.resolve(__dirname, '..'),
   homeDir = os.homedir(),
+  codexHome = path.join(homeDir, '.codex'),
   mcpRoot = path.join(homeDir, '.agents', 'mcp'),
+  nodeCommand = process.execPath,
   creatorVersions = [],
   dryRun = false,
   skipExtension = false,
   skipSkills = false,
+  skipClients = false,
   updateSkills = false,
 } = {}) {
   const sourcePath = fs.realpathSync(path.join(repository, 'cocos-mcp'));
@@ -219,7 +437,12 @@ function installCocosMcp({
     ? []
     : installBuiltinSkills({ repository, homeDir, dryRun, updateSkills });
 
-  const normalizedEntry = entryPath.replace(/\\/g, '/');
+  const clients = skipClients
+    ? []
+    : configureClients({ homeDir, codexHome, nodeCommand, entryPath, dryRun });
+
+  const normalizedEntry = toPosixSlashes(entryPath);
+  const normalizedNode = toPosixSlashes(nodeCommand);
   return {
     dryRun,
     router: {
@@ -230,17 +453,18 @@ function installCocosMcp({
     },
     globalExtension,
     skills,
+    clients,
     clientSnippets: {
-      codexToml: `[mcp_servers.cocos-mcp]\ncommand = "node"\nargs = ["${normalizedEntry}"]`,
+      codexToml: `[mcp_servers.cocos-mcp]\ncommand = ${JSON.stringify(normalizedNode)}\nargs = [${JSON.stringify(normalizedEntry)}]`,
       antigravityJson: {
         mcpServers: {
           'cocos-mcp': {
-            command: 'node',
+            command: normalizedNode,
             args: [normalizedEntry],
           },
         },
       },
-      claudeCodeCommand: `claude mcp add --scope user --transport stdio cocos-mcp -- node "${normalizedEntry}"`,
+      claudeCodeCommand: `claude mcp add --scope user --transport stdio cocos-mcp -- "${normalizedNode}" "${normalizedEntry}"`,
     },
   };
 }
@@ -250,6 +474,7 @@ function parseCliArgs(argv) {
     dryRun: false,
     skipExtension: false,
     skipSkills: false,
+    skipClients: false,
     updateSkills: false,
     creatorVersions: [],
   };
@@ -262,6 +487,8 @@ function parseCliArgs(argv) {
       options.skipExtension = true;
     } else if (arg === '--skip-skills') {
       options.skipSkills = true;
+    } else if (arg === '--skip-clients') {
+      options.skipClients = true;
     } else if (arg === '--update-skills') {
       options.updateSkills = true;
     } else if (arg === '--creator-version') {
@@ -273,7 +500,7 @@ function parseCliArgs(argv) {
       i += 1;
     } else if (arg === '--help' || arg === '-h') {
       console.log(
-        'Usage: node scripts/install-cocos-mcp.js [--dry-run] [--creator-version <ver>] [--update-skills] [--skip-extension] [--skip-skills]'
+        'Usage: node scripts/install-cocos-mcp.js [--dry-run] [--creator-version <ver>] [--update-skills] [--skip-extension] [--skip-skills] [--skip-clients]'
       );
       process.exit(0);
     } else {
@@ -286,6 +513,9 @@ function parseCliArgs(argv) {
 if (require.main === module) {
   try {
     const cliOptions = parseCliArgs(process.argv.slice(2));
+    if (process.env.CODEX_HOME) {
+      cliOptions.codexHome = process.env.CODEX_HOME;
+    }
     console.log(JSON.stringify(installCocosMcp(cliOptions), null, 2));
   } catch (error) {
     console.error(error.message);
@@ -294,6 +524,11 @@ if (require.main === module) {
 }
 
 module.exports = {
+  configureClients,
   discoverCreatorVersions,
   installCocosMcp,
+  isLegacyFunplayServerName,
+  migrateAntigravityConfig,
+  migrateClaudeCodeConfig,
+  migrateCodexConfig,
 };

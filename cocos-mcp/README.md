@@ -25,10 +25,11 @@
 node scripts/install-cocos-mcp.js
 ```
 
-脚本会默认完成三项安装（可先加 `--dry-run` 预览）：
+脚本会默认完成四项安装与迁移（可先加 `--dry-run` 预览）：
 1. 将本目录链接到 `~/.agents/mcp/cocos-mcp`（单入口 stdio 路由器）；
-2. 自动发现本机已安装的 Cocos Creator 3.8.x 版本，将 `funplay-cocos-mcp/` 全局链接到 `~/.CocosCreator/builtin-extensions/<版本>/funplay-cocos-mcp`（已有旧目录会先备份到 `.work/extension-backups/`）；
-3. 将内置技能 `funplay-cocos-mcp-workflow` 与 `funplay-cocos-ui-composition` 安装到用户级 `~/.agents/skills/`（保留已有本地修改，需覆盖可加 `--update-skills`）。
+2. 自动发现本机已安装的 Cocos Creator 3.8.x 版本，将 `funplay-cocos-mcp/` 全局链接到 `~/.CocosCreator/builtin-extensions/<版本>/funplay-cocos-mcp`（已有旧版目录会先备份到 `.work/extension-backups/` 再替换）；
+3. 将内置技能 `funplay-cocos-mcp-workflow` 与 `funplay-cocos-ui-composition` 安装到用户级 `~/.agents/skills/`（保留已有本地修改，需覆盖可加 `--update-skills`）；
+4. 自动清理本机已存在客户端配置（Codex `~/.codex/config.toml`、Antigravity `~/.gemini/config/mcp_config.json`、Claude Code `~/.claude.json`）中的旧版 Funplay 条目（`funplay_cocos`、`cocos-<project>-<hash>` 等），并注册单条 `cocos-mcp`（跳过客户端配置可加 `--skip-clients`）。
 
 并输出各客户端的配置片段。例如 Codex（`~/.codex/config.toml`）：
 
