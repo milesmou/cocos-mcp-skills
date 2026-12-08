@@ -9,9 +9,10 @@
 ```powershell
 npm --prefix cocos-skill ci
 node scripts/install-codex.js
+node scripts/install-cocos-mcp.js
 ```
 
-场景、Prefab、资源和 UI 编辑使用独立的 Funplay MCP。按 [Funplay MCP 安装默认](cocos-skill/modules/setup-funplay-mcp.md)全局安装扩展和 Codex 用户级技能，在目标工程开放全部工具、关闭 MCP 控制台日志，再配置 Codex 连接。Chrome Web 预览排障使用独立的 [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp)。
+场景、Prefab、资源和 UI 编辑使用独立的 Funplay MCP。按 [Funplay MCP 安装默认](cocos-skill/modules/setup-funplay-mcp.md)全局安装扩展和 Codex 用户级技能，在目标工程开放全部工具、关闭 MCP 控制台日志。如需多项目共用单一客户端 MCP 入口，可注册本仓库提供的 [`cocos-mcp`](cocos-mcp/README.md) stdio 路由器动态转发至各工程的 Funplay HTTP 端点。Chrome Web 预览排障使用独立的 [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp)。
 
 ## 从旧版迁移
 

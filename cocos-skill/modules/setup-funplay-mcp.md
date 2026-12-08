@@ -9,4 +9,11 @@
 
 全局安装按 Creator 版本隔离。当前会话若加载的是项目副本，先保留现场，之后重新打开工程再检查加载路径。如仍有重复安装，确认全局副本可用后按目标工程的规则处理项目副本。
 
+## 多项目单入口路由（可选）
+
+如果客户端（例如 Codex）使用全局配置且不想为每个工程各维护一条 `cocos-<project>-<hash>`，可以在完成上述全局 Funplay 扩展安装后，改用本仓库提供的单入口 stdio 路由器 [`cocos-mcp`](../../cocos-mcp/README.md)：
+
+1. 在仓库根目录运行 `node scripts/install-cocos-mcp.js`，将共享入口链接到 `~/.agents/mcp/cocos-mcp`。
+2. 在客户端仅注册一条 `cocos-mcp` stdio 服务；路由器会根据当前工作目录自动计算并转发到目标工程的 `/mcp/project/<project-id>/`，也支持通过 `cocos_mcp_list_projects` 与 `cocos_mcp_select_project` 在会话中切换工程。
+
 [Funplay 官方安装和配置说明](https://github.com/FunplayAI/funplay-cocos-mcp/blob/main/README_CN.md)

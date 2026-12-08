@@ -5,13 +5,14 @@
 ## 目录与技能
 
 - `cocos-skill/` 是工程管理和诊断的统一技能，唯一入口为 `SKILL.md`。`modules/` 维护 Windows Dashboard 工程管理与 Chrome Web 预览排障，`scripts/` 提供 Dashboard 登记查询和面向 Creator 3.8.5 及以上 3.8.x 的离线检查与图像工具。
-- `scripts/install-codex.js` 使用仓库源码链接用户级技能，保持已有独立技能与 MCP 配置。Creator 扩展和 Codex MCP 注册使用官方 Funplay 入口。默认按 Creator 版本全局安装扩展，并安装 Funplay 用户级技能。目标工程使用 `full` 并关闭 MCP 控制台日志，见 [Funplay MCP 安装默认](cocos-skill/modules/setup-funplay-mcp.md)。
+- `cocos-mcp/` 是面向多项目的 Funplay MCP 单入口 stdio 路由器（`index.mjs` + `discovery.mjs`），按当前工作目录或会话选择动态转发至各工程编辑器内的 Funplay HTTP `/mcp/project/<project-id>/` 端点。
+- `scripts/install-codex.js` 使用仓库源码链接用户级技能，`scripts/install-cocos-mcp.js` 将 `cocos-mcp/` 链接到 `~/.agents/mcp/cocos-mcp`，均保持已有独立技能与 MCP 配置。Creator 扩展和 Codex MCP 注册使用官方 Funplay 入口。默认按 Creator 版本全局安装扩展，并安装 Funplay 用户级技能。目标工程使用 `full` 并关闭 MCP 控制台日志，见 [Funplay MCP 安装默认](cocos-skill/modules/setup-funplay-mcp.md)。
 
 项目专属规则随目标工程维护，共享机制随 toolkit 维护。每个技能目录只维护一个技能入口，新增或调整能力时同步更新模块索引和适用范围。保留 [UPSTREAM.md](UPSTREAM.md) 与技能内来源记录，按来源保留对应许可。
 
 在线编辑和 UI 制作使用 Funplay 官方技能 `funplay-cocos-mcp-workflow` 与 `funplay-cocos-ui-composition`。通过 MCP 操作外部工程前，显式读取目标工程的 `AGENTS.md`、适用目录级规则和任务相关文档。确认官方 Funplay 已在目标 Creator 工程内启动，并用 `get_project_info` 核对实际路径和版本。工具按当前服务 schema 使用。Web 预览的调试和性能分析可由独立的 Chrome DevTools MCP 提供。
 
-在仓库根目录执行 `npm --prefix cocos-skill run check` 与 `npm --prefix cocos-skill test` 检查技能脚本，使用 `node --check scripts/install-codex.js` 检查技能安装器。根目录没有 npm 工程。
+在仓库根目录执行 `npm --prefix cocos-skill run check`、`npm --prefix cocos-skill test`、`npm --prefix cocos-mcp run check` 与 `npm --prefix cocos-mcp test` 检查脚本与路由器，使用 `node --check scripts/install-codex.js` 和 `node --check scripts/install-cocos-mcp.js` 检查安装器。根目录没有 npm 工程。
 
 文档和脚本中的仓库内部路径相对仓库根目录或所在文件解析，明确各自基准。待编辑的 Cocos Creator 工程以用户指定路径为准，不将本仓库当作默认游戏工程，也不写死个人机器上的工程路径。
 

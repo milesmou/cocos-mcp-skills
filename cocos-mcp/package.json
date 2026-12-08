@@ -1,0 +1,17 @@
+{
+  "name": "cocos-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Single-entrypoint stdio MCP router for multiple Funplay Cocos Creator MCP instances",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "cocos-mcp": "./index.mjs"
+  },
+  "scripts": {
+    "check": "node --check index.mjs && node --check discovery.mjs && npm --prefix funplay-cocos-mcp run check",
+    "test": "node --test"
+  }
+}

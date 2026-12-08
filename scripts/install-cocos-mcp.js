@@ -1,0 +1,289 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const EXTENSION_NAME = 'funplay-cocos-mcp';
+const BUILTIN_SKILL_NAMES = ['funplay-cocos-mcp-workflow', 'funplay-cocos-ui-composition'];
+
+function normalizePathForCompare(value) {
+  const resolved = path.resolve(value);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function discoverCreatorVersions({
+  homeDir = os.homedir(),
+  creatorVersions = [],
+} = {}) {
+  if (creatorVersions.length > 0) {
+    return Array.from(new Set(creatorVersions.map((v) => String(v).trim().replace(/^v/i, '')).filter(Boolean)));
+  }
+
+  const found = new Set();
+
+  // 1. Read Cocos Dashboard editor registry (~/.Cocos/profiles/editor.json)
+  const editorJsonPath = path.join(homeDir, '.Cocos', 'profiles', 'editor.json');
+  if (fs.existsSync(editorJsonPath)) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(editorJsonPath, 'utf8').replace(/^\uFEFF/, ''));
+      const list = Array.isArray(raw?.editor?.Creator3D) ? raw.editor.Creator3D : [];
+      for (const item of list) {
+        if (item && item.progress === 'finish' && typeof item.version === 'string' && /^3\.8\./.test(item.version.trim())) {
+          found.add(item.version.trim());
+        }
+      }
+    } catch {
+      // ignore unreadable Dashboard profile
+    }
+  }
+
+  // 2. Scan existing ~/.CocosCreator/builtin-extensions/<version> directories
+  const builtinRoot = path.join(homeDir, '.CocosCreator', 'builtin-extensions');
+  if (fs.existsSync(builtinRoot)) {
+    try {
+      for (const entry of fs.readdirSync(builtinRoot, { withFileTypes: true })) {
+        if (entry.isDirectory() && /^3\.8\./.test(entry.name)) {
+          found.add(entry.name);
+        }
+      }
+    } catch {
+      // ignore scan error
+    }
+  }
+
+  return Array.from(found).sort();
+}
+
+function linkDirectory({ sourcePath, targetPath, dryRun = false, backupRoot = null }) {
+  const realSource = fs.realpathSync(sourcePath);
+  let existing = null;
+  try {
+    existing = fs.lstatSync(targetPath);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+
+  if (existing) {
+    let realTarget = null;
+    try {
+      realTarget = fs.realpathSync(targetPath);
+    } catch {
+      realTarget = null;
+    }
+    if (realTarget && normalizePathForCompare(realTarget) === normalizePathForCompare(realSource)) {
+      return { targetPath, sourcePath: realSource, status: 'already-linked', backupPath: null };
+    }
+
+    if (!backupRoot) {
+      throw new Error(`Path already exists with a different target: ${targetPath}`);
+    }
+
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backupPath = path.join(backupRoot, `${path.basename(targetPath)}-${stamp}`);
+    if (!dryRun) {
+      fs.mkdirSync(backupRoot, { recursive: true });
+      fs.renameSync(targetPath, backupPath);
+    }
+
+    if (!dryRun) {
+      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+      fs.symlinkSync(realSource, targetPath, process.platform === 'win32' ? 'junction' : 'dir');
+    }
+    return { targetPath, sourcePath: realSource, status: dryRun ? 'would-replace' : 'replaced', backupPath };
+  }
+
+  if (!dryRun) {
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.symlinkSync(realSource, targetPath, process.platform === 'win32' ? 'junction' : 'dir');
+  }
+  return { targetPath, sourcePath: realSource, status: dryRun ? 'would-link' : 'linked', backupPath: null };
+}
+
+function installGlobalExtension({
+  repository,
+  homeDir = os.homedir(),
+  creatorVersions = [],
+  dryRun = false,
+} = {}) {
+  const extensionSource = path.join(repository, 'cocos-mcp', EXTENSION_NAME);
+  fs.accessSync(path.join(extensionSource, 'package.json'), fs.constants.R_OK);
+
+  const versions = discoverCreatorVersions({ homeDir, creatorVersions });
+  if (versions.length === 0) {
+    return {
+      installed: [],
+      warning: 'No Cocos Creator 3.8.x installation detected. Pass --creator-version <version> to install globally.',
+    };
+  }
+
+  const backupRoot = path.join(repository, '.work', 'extension-backups');
+  const installed = versions.map((version) => {
+    const targetPath = path.join(homeDir, '.CocosCreator', 'builtin-extensions', version, EXTENSION_NAME);
+    const result = linkDirectory({
+      sourcePath: extensionSource,
+      targetPath,
+      dryRun,
+      backupRoot: path.join(backupRoot, version),
+    });
+    return { creatorVersion: version, ...result };
+  });
+
+  return { installed, warning: null };
+}
+
+function installBuiltinSkills({
+  repository,
+  homeDir = os.homedir(),
+  dryRun = false,
+  updateSkills = false,
+} = {}) {
+  const extensionSource = path.join(repository, 'cocos-mcp', EXTENSION_NAME);
+  const manifest = JSON.parse(fs.readFileSync(path.join(extensionSource, 'package.json'), 'utf8'));
+  const extensionVersion = manifest.version || '0.7.9';
+  const {
+    getBuiltInProjectSkillState,
+    updateBuiltInProjectSkill,
+  } = require(path.join(extensionSource, 'lib', 'project-skills.js'));
+
+  const results = [];
+  for (const skillName of BUILTIN_SKILL_NAMES) {
+    const state = getBuiltInProjectSkillState(homeDir, {
+      clientId: 'codex',
+      skillName,
+      extensionVersion,
+    });
+
+    if (dryRun) {
+      results.push({
+        skillName,
+        status: state.installed ? (updateSkills ? 'would-update' : 'already-installed') : 'would-install',
+        path: state.skillPath || path.join(homeDir, '.agents', 'skills', skillName, 'SKILL.md'),
+      });
+      continue;
+    }
+
+    const actionResult = updateBuiltInProjectSkill(homeDir, {
+      clientId: 'codex',
+      skillName,
+      extensionVersion,
+      onlyIfMissing: !updateSkills,
+      allowModifiedOverwrite: false,
+    });
+    results.push({
+      skillName,
+      status: actionResult?.status || (actionResult?.updated ? 'updated' : 'kept'),
+      path: actionResult?.skillPath || state.skillPath || path.join(homeDir, '.agents', 'skills', skillName, 'SKILL.md'),
+    });
+  }
+  return results;
+}
+
+function installCocosMcp({
+  repository = path.resolve(__dirname, '..'),
+  homeDir = os.homedir(),
+  mcpRoot = path.join(homeDir, '.agents', 'mcp'),
+  creatorVersions = [],
+  dryRun = false,
+  skipExtension = false,
+  skipSkills = false,
+  updateSkills = false,
+} = {}) {
+  const sourcePath = fs.realpathSync(path.join(repository, 'cocos-mcp'));
+  const installPath = path.resolve(mcpRoot, 'cocos-mcp');
+  const entryPath = path.join(installPath, 'index.mjs');
+  fs.accessSync(path.join(sourcePath, 'index.mjs'), fs.constants.R_OK);
+
+  const routerLink = linkDirectory({
+    sourcePath,
+    targetPath: installPath,
+    dryRun,
+  });
+
+  const globalExtension = skipExtension
+    ? { installed: [], skipped: true }
+    : installGlobalExtension({ repository, homeDir, creatorVersions, dryRun });
+
+  const skills = skipSkills
+    ? []
+    : installBuiltinSkills({ repository, homeDir, dryRun, updateSkills });
+
+  const normalizedEntry = entryPath.replace(/\\/g, '/');
+  return {
+    dryRun,
+    router: {
+      installPath,
+      sourcePath,
+      entryPath,
+      status: routerLink.status,
+    },
+    globalExtension,
+    skills,
+    clientSnippets: {
+      codexToml: `[mcp_servers.cocos-mcp]\ncommand = "node"\nargs = ["${normalizedEntry}"]`,
+      antigravityJson: {
+        mcpServers: {
+          'cocos-mcp': {
+            command: 'node',
+            args: [normalizedEntry],
+          },
+        },
+      },
+      claudeCodeCommand: `claude mcp add --scope user --transport stdio cocos-mcp -- node "${normalizedEntry}"`,
+    },
+  };
+}
+
+function parseCliArgs(argv) {
+  const options = {
+    dryRun: false,
+    skipExtension: false,
+    skipSkills: false,
+    updateSkills: false,
+    creatorVersions: [],
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--dry-run') {
+      options.dryRun = true;
+    } else if (arg === '--skip-extension') {
+      options.skipExtension = true;
+    } else if (arg === '--skip-skills') {
+      options.skipSkills = true;
+    } else if (arg === '--update-skills') {
+      options.updateSkills = true;
+    } else if (arg === '--creator-version') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('--')) {
+        throw new Error('Missing value for --creator-version');
+      }
+      options.creatorVersions.push(value);
+      i += 1;
+    } else if (arg === '--help' || arg === '-h') {
+      console.log(
+        'Usage: node scripts/install-cocos-mcp.js [--dry-run] [--creator-version <ver>] [--update-skills] [--skip-extension] [--skip-skills]'
+      );
+      process.exit(0);
+    } else {
+      throw new Error(`Unknown option: ${arg}`);
+    }
+  }
+  return options;
+}
+
+if (require.main === module) {
+  try {
+    const cliOptions = parseCliArgs(process.argv.slice(2));
+    console.log(JSON.stringify(installCocosMcp(cliOptions), null, 2));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}
+
+module.exports = {
+  discoverCreatorVersions,
+  installCocosMcp,
+};
