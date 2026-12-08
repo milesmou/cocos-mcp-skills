@@ -56,6 +56,16 @@ function discoverCreatorVersions({
   return Array.from(found).sort();
 }
 
+function moveDirectory(src, dst) {
+  try {
+    fs.renameSync(src, dst);
+  } catch (error) {
+    if (error.code !== 'EXDEV') throw error;
+    fs.cpSync(src, dst, { recursive: true });
+    fs.rmSync(src, { recursive: true, force: true });
+  }
+}
+
 function linkDirectory({ sourcePath, targetPath, dryRun = false, backupRoot = null }) {
   const realSource = fs.realpathSync(sourcePath);
   let existing = null;
@@ -84,7 +94,7 @@ function linkDirectory({ sourcePath, targetPath, dryRun = false, backupRoot = nu
     const backupPath = path.join(backupRoot, `${path.basename(targetPath)}-${stamp}`);
     if (!dryRun) {
       fs.mkdirSync(backupRoot, { recursive: true });
-      fs.renameSync(targetPath, backupPath);
+      moveDirectory(targetPath, backupPath);
     }
 
     if (!dryRun) {
