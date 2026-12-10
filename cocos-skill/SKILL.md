@@ -1,6 +1,6 @@
 ---
 name: cocos-skill
-description: 通过 Cocos Dashboard 查询、打开、导入和移除工程，并为 Cocos Creator 3.8.5 及以上的 3.8.x 工程提供磁盘结构检查、素材缩略图册、严格 RGBA 图片比较和 Chrome Web 预览排障。
+description: 通过 Cocos Dashboard 查询、打开、导入和移除工程，并为 Cocos Creator 3.8.5 及以上的 3.8.x 工程提供磁盘结构检查、素材缩略图册、严格 RGBA 图片比较、网页预览运行时节点树和 Chrome Web 预览排障。
 ---
 
 # Cocos Creator 辅助诊断
@@ -40,5 +40,7 @@ python "<技能根目录>/scripts/compare-ui-images.py" --reference "<参考图>
 图片脚本需要 Python 3.10+ 和 Pillow。将命令中的占位符替换为对应绝对路径。
 
 ## Chrome Web 预览排障
+
+需要在正在运行的浏览器预览中查看实际场景节点、动态创建的对象或组件属性时，读取[预览运行时节点树](modules/preview-node-tree.md)。
 
 分析 Web 预览的请求、主线程开销或内存保留时，读取 [运行时排障与性能分析](modules/analyze-runtime-performance.md)。

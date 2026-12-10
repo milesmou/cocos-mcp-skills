@@ -6,6 +6,7 @@
 
 - `cocos-skill/` 是工程管理和诊断的统一技能，唯一入口为 `SKILL.md`。`modules/` 维护 Windows Dashboard 工程管理与 Chrome Web 预览排障，`scripts/` 提供 Dashboard 登记查询和面向 Creator 3.8.5 及以上 3.8.x 的离线检查与图像工具。
 - `cocos-mcp/` 是面向多项目的 Funplay MCP 单入口 stdio 路由器（`index.mjs` + `discovery.mjs`），按当前工作目录或会话选择动态转发至各工程编辑器内的 Funplay HTTP `/mcp/project/<project-id>/` 端点。
+- `cocos-skill/extensions/cocos-preview-node-tree/` 是 Creator 网页预览的独立全局插件，由 `scripts/install-codex.js` 随技能安装，使用 Creator 自带的预览服务。
 - `scripts/install-codex.js` 使用仓库源码链接用户级技能，`scripts/install-cocos-mcp.js` 将 `cocos-mcp/` 链接到 `~/.agents/mcp/cocos-mcp`，均保持已有独立技能与 MCP 配置。Creator 扩展和 Codex MCP 注册使用官方 Funplay 入口。默认按 Creator 版本全局安装扩展，并安装 Funplay 用户级技能。目标工程使用 `full` 并关闭 MCP 控制台日志，见 [Funplay MCP 安装默认](cocos-skill/modules/setup-funplay-mcp.md)。
 
 项目专属规则随目标工程维护，共享机制随 toolkit 维护。每个技能目录只维护一个技能入口，新增或调整能力时同步更新模块索引和适用范围。保留 [UPSTREAM.md](UPSTREAM.md) 与技能内来源记录，按来源保留对应许可。
