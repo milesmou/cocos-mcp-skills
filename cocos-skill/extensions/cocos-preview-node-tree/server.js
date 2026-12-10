@@ -1,6 +1,6 @@
 'use strict';
 
-const { previewScriptUrl } = require('./preview-entry');
+const { previewScriptUrl } = require('./render-data');
 const { installPreviewNodeTree } = require('./runtime-node-tree');
 
 /** 用 Creator 原有的网页预览服务提供浏览器脚本。 */

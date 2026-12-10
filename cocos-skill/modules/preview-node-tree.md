@@ -8,12 +8,12 @@
 
 插件源码位于技能的 [extensions/cocos-preview-node-tree](../extensions/cocos-preview-node-tree) 目录。升级时重新运行安装器即可迁移指向旧仓库目录的全局链接。
 
-插件加载时向网页预览模板添加自己的脚本标签。已有模板保留，缺少模板时基于当前 Creator 版本的内置模板生成。卸载插件后，如果工程保留了模板，可移除指向 `/cocos-preview-node-tree/preview.js` 的脚本标签。
+插件通过 Creator 的浏览器预览 `renderData` 钩子，在原有预览地址返回的页面中加载节点树脚本。工程无需创建 `preview-template`。已有的 `index.ejs` 需要保留 Creator 的 `cocosTemplate` 引用，静态 `index.html` 不经过此钩子。旧版插件曾在模板中写入 `/cocos-preview-node-tree/preview.js`，升级后可手动移除旧标签。
 
 ## 查看运行时节点
 
 1. 在 Creator 打开目标工程的 **浏览器预览**。已有预览页时刷新页面。
-2. 点击右侧 **节点树**，或按 **Ctrl + 反引号**。展开树或搜索节点，点击节点可查看其组件和属性。面板的拾取模式也可从游戏画面定位节点。
+2. 点击左侧 **节点树**，或按 **Ctrl + 反引号**。展开树或搜索节点，点击节点可查看其组件和属性。面板的拾取模式也可从游戏画面定位节点。
 3. 场景换页或动态创建节点后，使用面板的 **刷新** 更新快照。面板内的临时属性调整作用于当前预览会话。
 
 验证插件时，打开面板确认出现运行场景名称和节点数，并在 Chrome 网络面板确认 `/cocos-preview-node-tree/preview.js` 返回 HTTP 200。

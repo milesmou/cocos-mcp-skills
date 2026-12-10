@@ -4,8 +4,15 @@
   "package_version": 2,
   "editor": ">=3.8.5 <3.9.0",
   "description": "在 Creator 浏览器预览中检查运行时节点和组件",
-  "main": "./main.js",
   "contributions": {
-    "server": "./server.js"
+    "server": "./server.js",
+    "preview": {
+      "browser": {
+        "methods": "./render-data.js",
+        "hooks": {
+          "renderData": "injectPreviewScript"
+        }
+      }
+    }
   }
 }
