@@ -170,7 +170,7 @@ function installBuiltinSkills({
 } = {}) {
   const extensionSource = path.join(repository, 'cocos-mcp', EXTENSION_NAME);
   const manifest = JSON.parse(fs.readFileSync(path.join(extensionSource, 'package.json'), 'utf8'));
-  const extensionVersion = manifest.version || '0.7.9';
+  const extensionVersion = manifest.version || '0.8.0';
   const {
     getBuiltInProjectSkillState,
     updateBuiltInProjectSkill,

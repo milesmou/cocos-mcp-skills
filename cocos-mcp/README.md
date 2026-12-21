@@ -15,7 +15,7 @@
 ## 目录组成
 
 - `index.mjs` + `discovery.mjs`：单入口 stdio 路由器。
-- `funplay-cocos-mcp/`：基于上游 Funplay MCP `v0.7.9` 定制的无菜单、无面板 Cocos Creator 全局扩展（默认 `toolProfile: "full"` 开放全部工具与 Skill、默认关闭 MCP 控制台日志、移除所有 Creator 菜单与 UI 面板）。
+- `funplay-cocos-mcp/`：基于上游 Funplay MCP `v0.8.0` 定制的无菜单、无面板 Cocos Creator 全局扩展（默认 `toolProfile: "full"` 开放全部工具与 Skill、默认关闭 MCP 控制台日志、移除所有 Creator 菜单与 UI 面板）。
 
 ## 安装与配置
 

@@ -5,14 +5,14 @@
 ## 当前基线
 
 - **上游仓库**：`https://github.com/FunplayAI/funplay-cocos-mcp`
-- **基线版本**：`v0.7.9`（发布于 `2026-12-07`）
-- **发行包**：`Funplay.CocosMcp.v0.7.9.zip`
-- **SHA256**：`8c00344a0e5b2a7c66712b0827dd2c2f7e396e1aa887e0857bd9f0bf1d12445a`
+- **基线版本**：`v0.8.0`（发布于 `2026-12-15`）
+- **发行包**：`Funplay.CocosMcp.v0.8.0.zip`
+- **SHA256**：`9e8f97b42a0474c6887bdcf92c5ed3696863b1d09b875577c562dde5dd4ce582`
 - **许可证**：MIT（保留于 `funplay-cocos-mcp/LICENSE`）
 
-## 本地自定义改动清单（相对上游 v0.7.9）
+## 本地自定义改动清单（相对上游 v0.8.0）
 
-后续合并上游新版本时，需要保留以下 4 项定制：
+后续合并上游新版本时，需要保留以下 5 项定制：
 
 1. **移除全部面板源码**：删除 `funplay-cocos-mcp/panel/` 目录。
 2. **`funplay-cocos-mcp/package.json`**：
@@ -33,7 +33,7 @@
 ## 后续合并上游新版本步骤
 
 1. 下载目标版本 Release 包并校验 `SHA256SUMS.txt`；
-2. 对比 `v0.7.9` 与目标版本的差异（忽略 `panel/` 改动），合入 `lib/`、`scene.js`、`browser.js`、`package.json` 等核心修复与新工具；
-3. 核对并保留上方 4 项本地定制；
+2. 对比 `v0.8.0` 与目标版本的差异（忽略 `panel/` 改动），合入 `lib/`、`scene.js`、`browser.js`、`package.json` 等核心修复与新工具；
+3. 核对并保留上方 5 项本地定制；
 4. 更新本文件的基线版本、SHA256 及 [UPSTREAM.md](../UPSTREAM.md)；
 5. 运行 `npm --prefix cocos-mcp run check` 与 `npm --prefix cocos-mcp test` 验证通过。
